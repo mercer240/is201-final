@@ -406,3 +406,14 @@ tableau-viz {
     font-size: 11px;
     letter-spacing: 1px;
 }
+.artist-intro {
+    align-items: flex-start;
+    margin-top: 0;
+    padding-top: 0;
+}
+
+.artist-text {
+    align-self: start;
+    margin-top: 0;
+    padding-top: 0;
+}
