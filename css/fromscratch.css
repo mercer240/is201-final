@@ -258,7 +258,7 @@ iframe {
 .artist-intro {
     display: grid;
     grid-template-columns: 1.3fr 1fr;
-    align-items: center;
+    align-items: start;
     gap: 45px;
 }
 
