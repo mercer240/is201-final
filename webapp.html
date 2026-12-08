@@ -1,0 +1,563 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sudoku</title>
+
+<style>
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        background: #0f172a;
+        color: #f8fafc;
+        font-family: Arial, sans-serif;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        padding: 20px;
+    }
+
+    .container {
+        width: 100%;
+        max-width: 500px;
+        background: #1e293b;
+        padding: 28px;
+        border-radius: 24px;
+        box-shadow: 0 20px 60px #0005;
+        text-align: center;
+    }
+
+    h1 {
+        font-size: 42px;
+        letter-spacing: 8px;
+        margin: 0 0 8px;
+    }
+
+    .subtitle {
+        color: #94a3b8;
+        font-size: 14px;
+        margin-bottom: 25px;
+    }
+
+    .stats {
+        display: flex;
+        justify-content: space-between;
+        color: #cbd5e1;
+        font-size: 14px;
+        margin-bottom: 12px;
+    }
+
+    .progress-track {
+        height: 6px;
+        background: #334155;
+        border-radius: 10px;
+        overflow: hidden;
+        margin-bottom: 22px;
+    }
+
+    #progress {
+        height: 100%;
+        width: 0%;
+        background: #38bdf8;
+        transition: width 0.3s;
+    }
+
+    #board {
+        display: grid;
+        grid-template-columns: repeat(9, 1fr);
+        border: 3px solid #94a3b8;
+        border-radius: 8px;
+        overflow: hidden;
+    }
+
+    .cell {
+        width: 100%;
+        min-width: 0;
+        aspect-ratio: 1;
+        border: 1px solid #334155;
+        border-radius: 0;
+        background: #0f172a;
+        color: #38bdf8;
+        font-size: clamp(16px, 5vw, 24px);
+        text-align: center;
+        outline: none;
+        padding: 0;
+        transition: background 0.15s;
+    }
+
+    .cell:focus {
+        background: #164e63;
+        box-shadow: inset 0 0 0 2px #38bdf8;
+    }
+
+    .fixed {
+        background: #334155;
+        color: #f8fafc;
+        font-weight: bold;
+    }
+
+    .right-border {
+        border-right: 3px solid #94a3b8;
+    }
+
+    .bottom-border {
+        border-bottom: 3px solid #94a3b8;
+    }
+
+    .correct {
+        background: #14532d;
+        color: #86efac;
+    }
+
+    .incorrect {
+        background: #7f1d1d;
+        color: #fca5a5;
+    }
+
+    .buttons {
+        display: flex;
+        gap: 12px;
+        margin-top: 24px;
+    }
+
+    button {
+        flex: 1;
+        padding: 14px 8px;
+        border: none;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+
+    button:hover {
+        transform: translateY(-2px);
+        filter: brightness(1.15);
+    }
+
+    #checkButton {
+        background: #38bdf8;
+        color: #0f172a;
+    }
+
+    #newButton {
+        background: #334155;
+        color: white;
+    }
+
+    #message {
+        min-height: 42px;
+        margin-top: 18px;
+        font-size: 14px;
+        color: #94a3b8;
+        line-height: 1.5;
+    }
+
+    .footer {
+        font-size: 11px;
+        letter-spacing: 3px;
+        color: #64748b;
+        margin-top: 10px;
+    }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h1>SUDOKU</h1>
+    <p class="subtitle">A little exercise for your brain.</p>
+
+    <div class="stats">
+        <span>Completed: <strong id="wins">0</strong></span>
+        <span>Progress: <strong id="percent">0%</strong></span>
+    </div>
+
+    <div class="progress-track">
+        <div id="progress"></div>
+    </div>
+
+    <div id="board"></div>
+
+    <div class="buttons">
+        <button id="checkButton" onclick="checkAnswers()">
+            Check Answers
+        </button>
+
+        <button id="newButton" onclick="newGame()">
+            New Game
+        </button>
+    </div>
+
+    <div id="message">
+        Fill the empty squares with numbers 1–9.
+    </div>
+
+    <div class="footer">THINK · SOLVE · REPEAT</div>
+
+</div>
+
+<script>
+
+let solution = [];
+let puzzle = [];
+let wins = 0;
+let completed = false;
+let nextGameTimer;
+
+// Randomize an array
+function shuffle(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        let j = Math.floor(Math.random() * (i + 1));
+
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+
+    return array;
+}
+
+// Check whether a number can be placed in a square
+function isValid(board, row, col, num) {
+
+    for (let i = 0; i < 9; i++) {
+
+        if (board[row][i] === num) return false;
+
+        if (board[i][col] === num) return false;
+    }
+
+    let startRow = Math.floor(row / 3) * 3;
+    let startCol = Math.floor(col / 3) * 3;
+
+    for (let r = startRow; r < startRow + 3; r++) {
+        for (let c = startCol; c < startCol + 3; c++) {
+
+            if (board[r][c] === num) return false;
+        }
+    }
+
+    return true;
+}
+
+// Generate a complete Sudoku solution
+function solve(board) {
+
+    for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 9; col++) {
+
+            if (board[row][col] === 0) {
+
+                let numbers = shuffle([1,2,3,4,5,6,7,8,9]);
+
+                for (let num of numbers) {
+
+                    if (isValid(board, row, col, num)) {
+
+                        board[row][col] = num;
+
+                        if (solve(board)) return true;
+
+                        board[row][col] = 0;
+                    }
+                }
+
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+// Count solutions to ensure the puzzle has one answer
+function countSolutions(board, limit = 2) {
+
+    let count = 0;
+
+    function search() {
+
+        if (count >= limit) return;
+
+        for (let row = 0; row < 9; row++) {
+            for (let col = 0; col < 9; col++) {
+
+                if (board[row][col] === 0) {
+
+                    for (let num = 1; num <= 9; num++) {
+
+                        if (isValid(board, row, col, num)) {
+
+                            board[row][col] = num;
+
+                            search();
+
+                            board[row][col] = 0;
+
+                            if (count >= limit) return;
+                        }
+                    }
+
+                    return;
+                }
+            }
+        }
+
+        count++;
+    }
+
+    search();
+
+    return count;
+}
+
+// Create a new randomized puzzle
+function newGame() {
+
+    clearTimeout(nextGameTimer);
+    completed = false;
+
+    solution = Array.from(
+        { length: 9 },
+        () => Array(9).fill(0)
+    );
+
+    solve(solution);
+
+    puzzle = solution.map(row => [...row]);
+
+    let positions = shuffle(
+        Array.from({ length: 81 }, (_, i) => i)
+    );
+
+    let removed = 0;
+
+    for (let position of positions) {
+
+        if (removed >= 40) break;
+
+        let row = Math.floor(position / 9);
+        let col = position % 9;
+
+        let original = puzzle[row][col];
+
+        puzzle[row][col] = 0;
+
+        if (countSolutions(puzzle) !== 1) {
+
+            puzzle[row][col] = original;
+
+        } else {
+
+            removed++;
+        }
+    }
+
+    renderBoard();
+    updateProgress();
+
+    document.getElementById("message").textContent =
+        "Fill the empty squares with numbers 1–9.";
+}
+
+// Display the Sudoku board
+function renderBoard() {
+
+    const board = document.getElementById("board");
+
+    board.innerHTML = "";
+
+    for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 9; col++) {
+
+            let cell = document.createElement("input");
+
+            cell.type = "text";
+            cell.inputMode = "numeric";
+            cell.maxLength = 1;
+            cell.autocomplete = "off";
+            cell.className = "cell";
+
+            cell.dataset.row = row;
+            cell.dataset.col = col;
+
+            cell.setAttribute(
+                "aria-label",
+                `Row ${row + 1}, column ${col + 1}`
+            );
+
+            if (col === 2 || col === 5) {
+                cell.classList.add("right-border");
+            }
+
+            if (row === 2 || row === 5) {
+                cell.classList.add("bottom-border");
+            }
+
+            if (puzzle[row][col] !== 0) {
+
+                cell.value = puzzle[row][col];
+                cell.readOnly = true;
+                cell.classList.add("fixed");
+
+            } else {
+
+                cell.addEventListener("input", function() {
+
+                    this.value = this.value.replace(/[^1-9]/g, "");
+
+                    this.classList.remove("correct", "incorrect");
+
+                    if (this.value !== "") {
+
+                        if (Number(this.value) === solution[row][col]) {
+
+                            this.classList.add("correct");
+
+                        } else {
+
+                            this.classList.add("incorrect");
+                        }
+                    }
+
+                    updateProgress();
+                    checkCompletion();
+                });
+            }
+
+            board.appendChild(cell);
+        }
+    }
+}
+
+// Update the progress bar
+function updateProgress() {
+
+    let cells = document.querySelectorAll(".cell:not(.fixed)");
+
+    let correct = 0;
+
+    cells.forEach(cell => {
+
+        let row = Number(cell.dataset.row);
+        let col = Number(cell.dataset.col);
+
+        if (Number(cell.value) === solution[row][col]) {
+            correct++;
+        }
+    });
+
+    let percent = Math.round(correct / cells.length * 100);
+
+    document.getElementById("percent").textContent =
+        percent + "%";
+
+    document.getElementById("progress").style.width =
+        percent + "%";
+}
+
+// Check all entered answers
+function checkAnswers() {
+
+    if (completed) return;
+
+    let cells = document.querySelectorAll(".cell:not(.fixed)");
+
+    let incorrect = 0;
+    let empty = 0;
+
+    cells.forEach(cell => {
+
+        let row = Number(cell.dataset.row);
+        let col = Number(cell.dataset.col);
+
+        cell.classList.remove("correct", "incorrect");
+
+        if (cell.value === "") {
+
+            empty++;
+
+        } else if (Number(cell.value) === solution[row][col]) {
+
+            cell.classList.add("correct");
+
+        } else {
+
+            cell.classList.add("incorrect");
+            incorrect++;
+        }
+    });
+
+    if (incorrect > 0) {
+
+        document.getElementById("message").textContent =
+            `You have ${incorrect} incorrect answer(s). Keep trying!`;
+
+    } else if (empty > 0) {
+
+        document.getElementById("message").textContent =
+            `Everything looks good! ${empty} squares remaining.`;
+    }
+
+    updateProgress();
+    checkCompletion();
+}
+
+// Detect when the entire puzzle is solved
+function checkCompletion() {
+
+    if (completed) return;
+
+    let cells = document.querySelectorAll(".cell");
+
+    let solved = Array.from(cells).every(cell => {
+
+        let row = Number(cell.dataset.row);
+        let col = Number(cell.dataset.col);
+
+        return Number(cell.value) === solution[row][col];
+    });
+
+    if (solved) {
+
+        completed = true;
+        wins++;
+
+        document.getElementById("wins").textContent = wins;
+
+        document.getElementById("message").textContent =
+            "🎉 Puzzle completed! Generating your next game...";
+
+        cells.forEach(cell => cell.readOnly = true);
+
+        nextGameTimer = setTimeout(newGame, 3000);
+    }
+}
+
+// Start the first game
+newGame();
+
+</script>
+<a href="index.html" style="
+    position: fixed;
+    bottom: 20px;
+    left: 20px;
+    background-color: #334155;
+    color: white;
+    padding: 12px 20px;
+    border-radius: 10px;
+    text-decoration: none;
+    font-family: Arial, sans-serif;
+    font-weight: bold;
+">
+    ← Back to Home
+</a>
+</body>
+</html>
